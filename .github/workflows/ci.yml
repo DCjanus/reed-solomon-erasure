@@ -178,6 +178,50 @@ jobs:
       - name: Test std + simd
         run: cargo test --verbose --workspace --exclude rustfs-erasure-codec-fuzz --features simd-accel
 
+  test-linux-x86-no-avx2:
+    name: Test Linux x86_64 without AVX2
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUNNER: qemu-x86_64 -cpu SandyBridge
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6 # v6
+
+      - name: Install Rust with musl target
+        uses: dtolnay/rust-toolchain@stable # v1
+        with:
+          target: x86_64-unknown-linux-musl
+
+      - name: Install QEMU user-mode emulator
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y musl-tools qemu-user
+
+      - name: Cache Rust artifacts
+        uses: Swatinem/rust-cache@v2.9.1 # v2.9.1
+
+      - name: Test no_std baseline dispatch without AVX2
+        run: >-
+          cargo test --no-default-features --features simd-avx2
+          --target x86_64-unknown-linux-musl --lib
+          galois_8::x86::codegen::tests::no_std_codegen_matches_compile_time_avx2_target_feature
+          -- --exact --nocapture
+
+      - name: Test no_std AVX2 target dispatch
+        env:
+          RUSTFLAGS: -C link-dead-code -C target-feature=+avx2
+        run: >-
+          cargo test --no-default-features --features simd-avx2 --lib
+          galois_8::x86::codegen::tests::no_std_codegen_matches_compile_time_avx2_target_feature
+          -- --exact --nocapture
+
+      - name: Run encode codegen test without AVX2
+        run: >-
+          cargo test --features simd-accel --target x86_64-unknown-linux-musl --lib
+          tests::test_codegen_encode_common_configs -- --exact --nocapture
+
   test-linux-aarch64:
     name: Test Linux ARM64 (${{ matrix.toolchain }})
     runs-on: ubuntu-24.04-arm

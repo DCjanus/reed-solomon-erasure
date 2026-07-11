@@ -25,3 +25,48 @@ pub(crate) fn try_encode_codegen_avx2(
 ) -> bool {
     false
 }
+
+#[cfg(all(
+    test,
+    feature = "simd-avx2",
+    target_arch = "x86_64",
+    not(target_env = "msvc"),
+    not(any(target_os = "android", target_os = "ios"))
+))]
+mod tests {
+    use super::try_encode_codegen_avx2;
+
+    fn generated_configuration_dispatches() -> bool {
+        let parity_row_storage = [[1u8; 4]; 2];
+        let parity_rows = [&parity_row_storage[0][..], &parity_row_storage[1][..]];
+        let data_storage = [[0u8; 32]; 4];
+        let data = [
+            &data_storage[0][..],
+            &data_storage[1][..],
+            &data_storage[2][..],
+            &data_storage[3][..],
+        ];
+        let mut parity_storage = [[0u8; 32]; 2];
+        let (first, second) = parity_storage.split_at_mut(1);
+        let mut parity = [&mut first[0][..], &mut second[0][..]];
+
+        try_encode_codegen_avx2(4, 2, &parity_rows, &data, &mut parity, 32)
+    }
+
+    #[cfg(feature = "std")]
+    #[test]
+    fn generated_configuration_uses_avx2_codegen_when_available() {
+        if std::is_x86_feature_detected!("avx2") {
+            assert!(generated_configuration_dispatches());
+        }
+    }
+
+    #[cfg(not(feature = "std"))]
+    #[test]
+    fn no_std_codegen_matches_compile_time_avx2_target_feature() {
+        assert_eq!(
+            generated_configuration_dispatches(),
+            cfg!(target_feature = "avx2")
+        );
+    }
+}
