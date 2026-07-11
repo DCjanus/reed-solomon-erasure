@@ -362,6 +362,14 @@ fn generate_encode_codegen_avx2(f: &mut File, configs: &[(usize, usize)]) {
     writeln!(f, "    parity: &mut [&mut [u8]],").unwrap();
     writeln!(f, "    shard_len: usize,").unwrap();
     writeln!(f, ") -> bool {{").unwrap();
+    writeln!(f, "    #[cfg(feature = \"std\")]").unwrap();
+    writeln!(f, "    if !std::is_x86_feature_detected!(\"avx2\") {{").unwrap();
+    writeln!(f, "        return false;").unwrap();
+    writeln!(f, "    }}").unwrap();
+    writeln!(f, "    #[cfg(not(feature = \"std\"))]").unwrap();
+    writeln!(f, "    if !cfg!(target_feature = \"avx2\") {{").unwrap();
+    writeln!(f, "        return false;").unwrap();
+    writeln!(f, "    }}").unwrap();
     writeln!(f, "    match (data_shard_count, parity_shard_count) {{").unwrap();
     for &(d, p) in configs {
         writeln!(f, "        ({d}, {p}) => unsafe {{").unwrap();
